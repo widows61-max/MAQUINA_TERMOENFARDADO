@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Consasu S.R.L. - Panel de Control</title>
+    <!-- Librería para las gráficas -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background-color: #eef2f3; margin: 0; padding: 20px; color: #2c3e50; }
+        .contenedor { max-width: 900px; margin: auto; }
+        h1 { text-align: center; color: #2c3e50; text-transform: uppercase; letter-spacing: 1px; }
+        
+        /* ESTILO DEL MENÚ Y BOTONES */
+        .menu-grid { display: grid; grid-template-columns: 1fr; gap: 20px; margin-top: 30px; }
+        .btn-menu { 
+            background: white; padding: 30px; border-radius: 12px; box-shadow: 0 6px 12px rgba(0,0,0,0.1); 
+            border: none; border-left: 8px solid #3498db; cursor: pointer; text-align: left; transition: 0.3s; width: 100%;
+        }
+        .btn-menu:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(0,0,0,0.15); }
+        .btn-menu.rojo { border-left-color: #e74c3c; }
+        .btn-menu.verde { border-left-color: #2ecc71; }
+        
+        .btn-titulo { font-size: 1.4em; color: #7f8c8d; font-weight: bold; margin-bottom: 10px; display: block; }
+        .btn-valor { font-size: 3em; font-weight: bold; color: #2c3e50; }
+        .btn-sub { font-size: 1.1em; color: #555; margin-top: 5px; display: block; }
+
+        /* VISTAS OCULTAS */
+        .vista-detalle { display: none; background: white; padding: 25px; border-radius: 12px; box-shadow: 0 6px 12px rgba(0,0,0,0.1); margin-top: 20px; }
+        .btn-volver { background: #34495e; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; font-size: 1em; margin-bottom: 20px; }
+        .btn-volver:hover { background: #2c3e50; }
+        
+        /* TABLAS */
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { padding: 12px; text-align: left; border-bottom: 1px solid #ddd; }
+        th { background-color: #f8f9fa; color: #2c3e50; }
+        .estado-falla { color: #e74c3c; font-weight: bold; }
+    </style>
+</head>
+<body>
+    <div class="contenedor">
+        <h1>Panel Principal de Control</h1>
+
+        <!-- ================= PANTALLA PRINCIPAL (MENÚ) ================= -->
+        <div id="pantalla-menu" class="menu-grid">
+            <button class="btn-menu rojo" onclick="abrirVista('vista-temp')">
+                <span class="btn-titulo">Túnel Térmico</span>
+                <span class="btn-valor" id="menu_temp">0.0 °C</span>
+                <span class="btn-sub">Click para ver gráfica y registros</span>
+            </button>
+
+            <button class="btn-menu verde" onclick="abrirVista('vista-produccion')">
+                <span class="btn-titulo">Producción Total</span>
+                <span class="btn-valor" id="menu_packs">0 Packs</span>
+                <span class="btn-sub">Lote: <strong id="menu_lote">---</strong> | Click para ver tabla</span>
+            </button>
+
+            <button class="btn-menu" id="btn-motor" onclick="abrirVista('vista-motor')">
+                <span class="btn-titulo">Cinta Transportadora</span>
+                <span class="btn-valor" id="menu_rpm">0 RPM</span>
+                <span class="btn-sub">Estado: <strong id="menu_estado">---</strong> | Click para ver rendimiento</span>
+            </button>
+        </div>
+
+        <!-- ================= SUB-VISTA: TEMPERATURA ================= -->
+        <div id="vista-temp" class="vista-detalle">
+            <button class="btn-volver" onclick="volverMenu()">⬅ Volver al Menú</button>
+            <h2>Gráfica de Temperatura</h2>
+            <canvas id="graficaTemp" height="100"></canvas>
+            
+            <h2 style="margin-top:40px;">Registros Recientes</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Hora de Registro</th>
+                        <th>Temperatura (°C)</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-temp"></tbody>
+            </table>
+        </div>
+
+        <!-- ================= SUB-VISTA: PRODUCCIÓN ================= -->
+        <div id="vista-produccion" class="vista-detalle">
+            <button class="btn-volver" onclick="volverMenu()">⬅ Volver al Menú</button>
+            <h2>Tabla de Producción (Acumulado)</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Código de Lote</th>
+                        <th>Packs Acumulados</th>
+                        <th>Hora de Registro</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-packs"></tbody>
+            </table>
+        </div>
+
+        <!-- ================= SUB-VISTA: MOTOR ================= -->
+        <div id="vista-motor" class="vista-detalle">
+            <button class="btn-volver" onclick="volverMenu()">⬅ Volver al Menú</button>
+            <h2>Rendimiento de RPM</h2>
+            <canvas id="graficaMotor" height="100"></canvas>
+            
+            <h2 style="margin-top:40px;">Registros de Velocidad</h2>
+            <table>
+                <thead>
+                    <tr>
+                        <th>Hora</th>
+                        <th>RPM Objetivo</th>
+                        <th>RPM Real</th>
+                        <th>Eficiencia</th>
+                        <th>Estado</th>
+                    </tr>
+                </thead>
+                <tbody id="tabla-motor"></tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- ================= SCRIPTS DE LÓGICA Y GRÁFICAS ================= -->
+    <script>
+        let chartTemp = null;
+        let chartMotor = null;
+        let vistaActual = 'menu';
+
+        // 1. NAVEGACIÓN ENTRE VISTAS
+        function abrirVista(idVista) {
+            document.getElementById('pantalla-menu').style.display = 'none';
+            document.getElementById('vista-temp').style.display = 'none';
+            document.getElementById('vista-produccion').style.display = 'none';
+            document.getElementById('vista-motor').style.display = 'none';
+            
+            document.getElementById(idVista).style.display = 'block';
+            vistaActual = idVista;
+            cargarDatosVista(idVista);
+        }
+
+        function volverMenu() {
+            document.getElementById('vista-temp').style.display = 'none';
+            document.getElementById('vista-produccion').style.display = 'none';
+            document.getElementById('vista-motor').style.display = 'none';
+            document.getElementById('pantalla-menu').style.display = 'grid';
+            vistaActual = 'menu';
+        }
+
+        // 2. ACTUALIZACIÓN EN TIEMPO REAL DEL MENÚ
+        setInterval(async () => {
+            try {
+                const res = await fetch('/api/estado_actual');
+                const datos = await res.json();
+                
+                document.getElementById('menu_temp').innerText = datos.temperatura.toFixed(1) + " °C";
+                document.getElementById('menu_packs').innerText = datos.packs + " Packs";
+                document.getElementById('menu_lote').innerText = datos.lote;
+                document.getElementById('menu_rpm').innerText = datos.rpm_real + " RPM";
+                document.getElementById('menu_estado').innerText = datos.estado_motor;
+
+                if(datos.estado_motor !== 'NORMAL') {
+                    document.getElementById('btn-motor').classList.add('rojo');
+                } else {
+                    document.getElementById('btn-motor').classList.remove('rojo');
+                }
+            } catch (e) {}
+
+            // Si está dentro de una vista, se actualiza en segundo plano
+            if (vistaActual !== 'menu') {
+                cargarDatosVista(vistaActual);
+            }
+        }, 1000);
+
+        // 3. CARGAR DATOS EN LAS TABLAS Y GRÁFICAS
+        async function cargarDatosVista(vista) {
+            if (vista === 'vista-temp') {
+                const res = await fetch('/datos_temperatura');
+                const datos = await res.json();
+                
+                let htmlTabla = '';
+                [...datos].reverse().forEach(d => {
+                    htmlTabla += `<tr><td>${d.fecha}</td><td><b>${d.temperatura} °C</b></td></tr>`;
+                });
+                document.getElementById('tabla-temp').innerHTML = htmlTabla;
+
+                const labels = datos.map(d => d.fecha);
+                const valores = datos.map(d => d.temperatura);
+                
+                if(chartTemp) chartTemp.destroy();
+                const ctx = document.getElementById('graficaTemp').getContext('2d');
+                chartTemp = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels: labels, datasets: [{ label: 'Temperatura °C', data: valores, borderColor: '#e74c3c', backgroundColor: 'rgba(231, 76, 60, 0.2)', borderWidth: 3, tension: 0.3, fill: true }] },
+                    options: { 
+                        animation: false, 
+                        scales: { 
+                            x: { 
+                                title: { display: true, text: 'Hora', font: { weight: 'bold' } } 
+                            },
+                            y: { 
+                                beginAtZero: false, 
+                                title: { display: true, text: 'Temperatura (°C)', font: { weight: 'bold' } } 
+                            } 
+                        } 
+                    }
+                });
+            }
+
+            if (vista === 'vista-motor') {
+                const res = await fetch('/datos_velocidad');
+                const datos = await res.json();
+                
+                let htmlTabla = '';
+                [...datos].reverse().forEach(d => {
+                    let claseFalla = d.estado !== 'NORMAL' ? 'class="estado-falla"' : '';
+                    htmlTabla += `<tr><td>${d.fecha}</td><td>${d.rpm_objetivo}</td><td><b>${d.rpm_real}</b></td><td>${d.eficiencia}%</td><td ${claseFalla}>${d.estado}</td></tr>`;
+                });
+                document.getElementById('tabla-motor').innerHTML = htmlTabla;
+
+                const labels = datos.map(d => d.fecha);
+                const valObjetivo = datos.map(d => d.rpm_objetivo);
+                const valReal = datos.map(d => d.rpm_real);
+                
+                if(chartMotor) chartMotor.destroy();
+                const ctx = document.getElementById('graficaMotor').getContext('2d');
+                chartMotor = new Chart(ctx, {
+                    type: 'line',
+                    data: { labels: labels, datasets: [
+                        { label: 'RPM Real', data: valReal, borderColor: '#3498db', borderWidth: 3, tension: 0.3 },
+                        { label: 'RPM Objetivo', data: valObjetivo, borderColor: '#7f8c8d', borderDash: [5, 5], borderWidth: 2 }
+                    ]},
+                    options: { 
+                        animation: false,
+                        scales: { 
+                            x: { 
+                                title: { display: true, text: 'Hora', font: { weight: 'bold' } } 
+                            },
+                            y: { 
+                                title: { display: true, text: 'Revoluciones por Minuto (RPM)', font: { weight: 'bold' } } 
+                            } 
+                        }
+                    }
+                });
+            }
+
+            if (vista === 'vista-produccion') {
+                const res = await fetch('/datos_produccion');
+                const datos = await res.json();
+                
+                let htmlTabla = '';
+                datos.forEach(d => {
+                    htmlTabla += `<tr><td><b>${d.lote}</b></td><td>${d.packs}</td><td>${d.fecha}</td></tr>`;
+                });
+                document.getElementById('tabla-packs').innerHTML = htmlTabla;
+            }
+        }
+    </script>
+</body>
+</html>
